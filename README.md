@@ -196,7 +196,7 @@ export function Generated({ src }) {
 
 ## Demo
 
-The demo in [`site/`](./site) is a single static page with three photos beside it. It carries the component inline, so there is nothing to build: serve the folder as it is. After changing `src/veil-loader.js`, run `npm run demo` to copy the new code into the page.
+Live at **[veil-loader.vercel.app](https://veil-loader.vercel.app)**. The page in [`site/`](./site) is a single static page with three photos beside it. It carries the component inline, so there is nothing to build: serve the folder as it is. After changing `src/veil-loader.js`, run `npm run demo` to copy the new code into the page.
 
 The photos are CC0, from Wikimedia Commons: "Velika planina 2014 (3)" and "Velika planina 2014 (4)" by Aleš Krivec, and "Smiling cow in the Brazilian Northeast" by Wilfredo Rodríguez, cropped.
 

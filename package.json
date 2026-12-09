@@ -2,6 +2,14 @@
   "name": "veil-loader",
   "version": "0.1.2",
   "description": "Loading state for AI-generated images in chat UIs: an animated veil while the assistant or agent generates a picture, then a reveal ordered by brightness. Framework-free web component.",
+  "homepage": "https://veil-loader.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/roppazvan/veil-loader.git"
+  },
+  "bugs": {
+    "url": "https://github.com/roppazvan/veil-loader/issues"
+  },
   "keywords": [
     "ai",
     "image-generation",
