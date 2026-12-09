@@ -2,6 +2,8 @@
 
 **The loading state for AI-generated images in a chat interface.**
 
+[![The veil shimmers, then a photo of a cow on a mountain pasture surfaces through it](https://raw.githubusercontent.com/roppazvan/veil-loader/main/site/preview.gif)](https://veil-loader.vercel.app)
+
 When someone asks an assistant or agent for a picture, generation takes several seconds. `<veil-loader>` holds the picture's place in the conversation for that wait: bands of light sweep over a dark field of red, green and blue dots on a five second loop. When the picture arrives it surfaces brightest areas first, with a bloom of light and small white dots along the advancing edge.
 
 Inspired by the veil Gemini shows while it generates an image. This is an independent implementation, not affiliated with or endorsed by Google.

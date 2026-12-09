@@ -4,6 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veil Loader</title>
+<meta name="description" content="The loading state for AI-generated images in a chat UI. A web component: a veil of light and dots while the picture is made, then the picture surfaces, brightest parts first.">
+<link rel="canonical" href="https://veil-loader.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="veil-loader">
+<meta property="og:url" content="https://veil-loader.vercel.app/">
+<meta property="og:title" content="veil-loader">
+<meta property="og:description" content="The loading state for AI-generated images in a chat UI. A web component: a veil of light and dots while the picture is made, then the picture surfaces, brightest parts first.">
+<meta property="og:image" content="https://veil-loader.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three stages of veil-loader: a dark veil of dots with a band of light, a cow on a mountain pasture half revealed, and the finished photo.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="veil-loader">
+<meta name="twitter:description" content="The loading state for AI-generated images in a chat UI. A web component: a veil of light and dots while the picture is made, then the picture surfaces, brightest parts first.">
+<meta name="twitter:image" content="https://veil-loader.vercel.app/og.jpg">
+<meta name="twitter:image:alt" content="Three stages of veil-loader: a dark veil of dots with a band of light, a cow on a mountain pasture half revealed, and the finished photo.">
 <meta name="claude:search" content="A playful chat-style demo of veil-loader, a web component that holds the place of an AI-generated image in a chat while it is being made. Type a prompt: a dark veil of red, green and blue dots shimmers, then a real cow photo surfaces brightest areas first. A button copies a ready prompt for a coding agent. A Settings panel changes speed, corner radius, edge feather and picture shape. Replies in the thread show how to install it and what to do when generation fails. Dark page with big serif replies. Inspired by the veil Gemini shows while generating an image.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -547,7 +563,7 @@ veil-loader{width:min(100%,420px,max(240px,46vh))}
   ];
   // Loading a photo as a blob keeps it readable by the loader's canvas wherever the page is hosted.
   const urlFor = (p) => p.url || (p.url = fetch(p.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => p.file));
-  const credit = (p) => `Photo: <a href="${p.href}">${p.title}</a> by ${p.by}, CC0, from Wikimedia Commons. Cropped to fit.`;
+  const credit = (p) => `Photo: <a href="${p.href}">${p.by}, Wikimedia Commons</a>`;
   let next = 1;
 
   // What a coding agent needs to wire this into a chat UI.
@@ -650,7 +666,6 @@ veil-loader{width:min(100%,420px,max(240px,46vh))}
       const loader = m.appendChild(newLoader('Your picture'));
       generate({ message: m, status, loader, source: Promise.resolve(URL.createObjectURL(file)), after: (msg) => {
         say(msg, 'That one is yours. It never left this tab.');
-        note(msg, 'Notice the order: bright areas came through first and the darkest held out longest. I work that out from the picture itself.');
       } });
     },
     code() {
@@ -743,7 +758,6 @@ veil-loader{width:min(100%,420px,max(240px,46vh))}
   generate({ message: $('intro'), status: $('intro-status'), loader: $('intro-loader'), source: urlFor(photos[0]), after: (msg) => {
     say(msg, 'That wait was me.');
     say(msg, '<em>I am veil-loader. When a chat assistant is asked for a picture, I keep its seat warm until it arrives.</em>');
-    note(msg, 'Describe a picture below, or ask how to add me or what happens when a picture fails. <strong>Settings</strong> has my speed and shape.');
     note(msg, credit(photos[0]));
   } });
 })();
