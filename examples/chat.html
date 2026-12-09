@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>veil-loader: chat example</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0f0f0f; color: #e8e8e6; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 140px; display: flex; flex-direction: column; gap: 20px; }
+    .user { align-self: flex-end; background: #1f1f1f; padding: 10px 16px; border-radius: 20px; max-width: 80%; }
+    .assistant { display: flex; flex-direction: column; gap: 10px; }
+    .status { color: #9a9a96; font-size: 14px; }
+    veil-loader { width: min(100%, 420px); }
+    form { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px; background: linear-gradient(transparent, #0f0f0f 30%); }
+    .bar { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; background: #1b1b1b; border: 1px solid #2a2a29; border-radius: 18px; padding: 8px; }
+    input, select, button { font: inherit; color: inherit; background: transparent; border: 0; padding: 8px 10px; }
+    input { flex: 1; min-width: 0; }
+    select, button { border: 1px solid #2a2a29; border-radius: 10px; cursor: pointer; }
+  </style>
+  <script type="module" src="https://unpkg.com/veil-loader"></script>
+</head>
+<body>
+  <main id="thread"></main>
+
+  <form id="composer" novalidate>
+    <div class="bar">
+      <input id="prompt" aria-label="Describe your image" placeholder="Describe your image" autocomplete="off">
+      <select id="ratio" aria-label="Aspect ratio">
+        <option value="1 / 1">1:1</option><option value="4 / 3">4:3</option><option value="16 / 9">16:9</option><option value="3 / 4">3:4</option>
+      </select>
+      <button id="send" type="submit">Generate</button>
+    </div>
+  </form>
+
+  <script type="module">
+    const thread = document.getElementById('thread');
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    let stop = null; // set while a generation is running
+
+    // Stand-in for your image API or agent tool call. Replace with a real request that resolves to a URL.
+    function generateImage(prompt, ratio, signal) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          const [w, h] = ratio.split('/').map(Number);
+          const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w);
+          const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, c.height);
+          g.addColorStop(0, '#f6d9a8'); g.addColorStop(.55, '#d9774f'); g.addColorStop(1, '#2a2440');
+          x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+          x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(c.width * .65, c.height * .38, c.height * .11, 0, 7); x.fill();
+          x.fillStyle = '#1b1830'; x.beginPath(); x.moveTo(0, c.height);
+          for (let i = 0; i <= c.width; i += 16) x.lineTo(i, c.height * (.78 + .06 * Math.sin(i * .008)));
+          x.lineTo(c.width, c.height); x.fill();
+          c.toBlob((blob) => resolve(URL.createObjectURL(blob)), 'image/png');
+        }, 3500);
+        signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Stopped', 'AbortError')); });
+      });
+    }
+
+    document.getElementById('composer').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (stop) { stop.abort(); return; }                    // the button doubles as Stop
+      const input = document.getElementById('prompt'), ratio = document.getElementById('ratio').value;
+      const prompt = input.value.trim(); if (!prompt) return;
+      input.value = '';
+
+      thread.append(el('div', 'user', prompt));
+
+      // 1. The image tool call starts: put the loader where the picture will be, already in its final shape.
+      const message = el('div', 'assistant');
+      const status = el('div', 'status', 'Generating image…');
+      const loader = document.createElement('veil-loader');
+      loader.style.aspectRatio = ratio;
+      const img = el('img'); img.alt = prompt;
+      loader.append(img);
+      message.append(status, loader);
+      thread.append(message);
+      loader.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      stop = new AbortController();
+      document.getElementById('send').textContent = 'Stop';
+      try {
+        // 2. The picture arrives: hand it to the <img>, then reveal.
+        img.src = await generateImage(prompt, ratio, stop.signal);
+        await loader.reveal();
+        status.remove();
+      } catch (err) {
+        // 3. Failed or stopped: the loader has no error state, so take it out and say what happened.
+        loader.remove();
+        status.textContent = err.name === 'AbortError' ? 'Stopped.' : 'The image could not be generated. Try again.';
+      } finally {
+        stop = null;
+        document.getElementById('send').textContent = 'Generate';
+      }
+    });
+  </script>
+</body>
+</html>

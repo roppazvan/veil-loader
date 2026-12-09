@@ -1,0 +1,52 @@
+{
+  "name": "veil-loader",
+  "version": "0.1.2",
+  "description": "Loading state for AI-generated images in chat UIs: an animated veil while the assistant or agent generates a picture, then a reveal ordered by brightness. Framework-free web component.",
+  "keywords": [
+    "ai",
+    "image-generation",
+    "generative-ai",
+    "chat",
+    "chat-ui",
+    "agent",
+    "assistant",
+    "llm",
+    "loader",
+    "loading",
+    "placeholder",
+    "skeleton",
+    "reveal",
+    "web-component",
+    "custom-element",
+    "webgl",
+    "shader",
+    "halftone"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/veil-loader.js",
+  "module": "./src/veil-loader.js",
+  "types": "./types/index.d.ts",
+  "unpkg": "./src/veil-loader.js",
+  "jsdelivr": "./src/veil-loader.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/veil-loader.js"
+    },
+    "./custom-elements.json": "./custom-elements.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "types",
+    "examples",
+    "custom-elements.json",
+    "llms.txt"
+  ],
+  "sideEffects": true,
+  "customElements": "custom-elements.json",
+  "scripts": {
+    "demo": "node scripts/sync-demo.mjs"
+  }
+}

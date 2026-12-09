@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.0.0",
+  "readme": "README.md",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/veil-loader.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "VeilLoader",
+          "tagName": "veil-loader",
+          "customElement": true,
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "summary": "Loading state for AI-generated images in a chat interface: an animated dark veil that reveals the slotted picture by brightness.",
+          "description": "Use in a chat UI while an assistant or agent is generating an image. While phase is \"loading\", bands of light sweep over a field of RGB dots on a five second loop. When phase becomes \"done\", the slotted <img> is revealed brightest areas first. Remove the element if generation fails; it has no error state. Browser only; importing the module registers the element.",
+          "attributes": [
+            {
+              "name": "phase",
+              "fieldName": "phase",
+              "type": {
+                "text": "'loading' | 'done'"
+              },
+              "default": "'loading'",
+              "description": "\"loading\" runs the loop. \"done\" reveals the picture. Set back to \"loading\" to start over."
+            },
+            {
+              "name": "radius",
+              "type": {
+                "text": "string"
+              },
+              "default": "'14%'",
+              "description": "Corner radius of the loading shape. Pixels (\"99\") or share of the width (\"14%\")."
+            },
+            {
+              "name": "feather",
+              "type": {
+                "text": "string"
+              },
+              "default": "'3.4%'",
+              "description": "Width of the soft edge. Pixels or share of the width."
+            },
+            {
+              "name": "result-radius",
+              "type": {
+                "text": "string"
+              },
+              "default": "'5.6%'",
+              "description": "Corner radius of the revealed picture. Pixels or share of the width."
+            },
+            {
+              "name": "speed",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "Loop speed multiplier. 0 freezes the loop."
+            },
+            {
+              "name": "keep-ratio",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Keep the loader's own aspect ratio on reveal and crop the picture to fill it. Without it the loader takes the picture's aspect ratio."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "phase",
+              "type": {
+                "text": "'loading' | 'done'"
+              },
+              "default": "'loading'",
+              "attribute": "phase",
+              "reflects": true,
+              "description": "Mirrors the phase attribute."
+            },
+            {
+              "kind": "method",
+              "name": "reveal",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Starts the reveal. Resolves once the picture is fully shown."
+            }
+          ],
+          "events": [
+            {
+              "name": "veil-revealed",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired once the picture is fully shown. Bubbles and crosses shadow roots."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Exactly one <img>. It is hidden until the reveal has finished. It must be same-origin or CORS-enabled (crossorigin=\"anonymous\") for the animated reveal."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "VeilLoader",
+          "declaration": {
+            "name": "VeilLoader",
+            "module": "src/veil-loader.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "VeilLoader",
+            "module": "src/veil-loader.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "veil-loader",
+          "declaration": {
+            "name": "VeilLoader",
+            "module": "src/veil-loader.js"
+          }
+        }
+      ]
+    }
+  ]
+}

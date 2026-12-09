@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>veil-loader: plain HTML</title>
+  <style>
+    body { margin: 40px; background: #0f0f0f; color: #e8e8e6; font: 16px system-ui, sans-serif; }
+    veil-loader { width: min(100%, 420px); }
+  </style>
+  <script type="module" src="https://unpkg.com/veil-loader"></script>
+</head>
+<body>
+  <veil-loader id="loader">
+    <img id="picture" alt="">
+  </veil-loader>
+  <p><button id="again" type="button">Generate again</button></p>
+
+  <script type="module">
+    const loader = document.getElementById('loader');
+    const picture = document.getElementById('picture');
+
+    // Stand-in for a real image request: draws a picture after two seconds.
+    function generate() {
+      return new Promise((resolve) => setTimeout(() => {
+        const c = document.createElement('canvas'); c.width = c.height = 800;
+        const x = c.getContext('2d');
+        const g = x.createLinearGradient(0, 0, 0, 800);
+        g.addColorStop(0, '#f6d9a8'); g.addColorStop(.55, '#d9774f'); g.addColorStop(1, '#2a2440');
+        x.fillStyle = g; x.fillRect(0, 0, 800, 800);
+        x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(520, 300, 90, 0, 7); x.fill();
+        c.toBlob((blob) => resolve(URL.createObjectURL(blob)), 'image/png');
+      }, 2000));
+    }
+
+    async function run() {
+      loader.phase = 'loading';
+      picture.src = await generate();
+      await loader.reveal();        // resolves when the picture is fully shown
+      console.log('revealed');
+    }
+
+    document.getElementById('again').addEventListener('click', run);
+    run();
+  </script>
+</body>
+</html>

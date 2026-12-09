@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil Loader</title>
+<meta name="claude:search" content="A playful chat-style demo of veil-loader, a web component that holds the place of an AI-generated image in a chat while it is being made. Type a prompt: a dark veil of red, green and blue dots shimmers, then a real cow photo surfaces brightest areas first. A button copies a ready prompt for a coding agent. A Settings panel changes speed, corner radius, edge feather and picture shape. Replies in the thread show how to install it and what to do when generation fails. Dark page with big serif replies. Inspired by the veil Gemini shows while generating an image.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..600,100,1&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Layout: one chat column. The visitor's lines are small pills on the right; the loader answers on the left
+   in large soft serif. The only colour is the loader's own red, green and blue. Dark in both themes: the loader is light on black. */
+:root{
+  color-scheme:dark;
+  --bg:#0e0e0e; --surface:#191918; --line:#2c2c2a; --ink:#edece7; --muted:#97968f;
+  --r:#ff6f61; --g:#5bd68f; --b:#6f8fff;
+  --display:"Fraunces","Iowan Old Style",Georgia,serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+code{font:400 .92em var(--mono)}
+a{color:inherit;text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:3;background:rgba(14,14,14,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{max-width:720px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font:500 20px/1 var(--display);font-variation-settings:"SOFT" 100,"WONK" 1;letter-spacing:-.01em}
+.triad{position:relative;width:18px;height:16px;flex:none}
+.triad i{position:absolute;width:8px;height:8px;border-radius:50%}
+.triad i:nth-child(1){left:5px;top:0;background:var(--r)}
+.triad i:nth-child(2){left:0;top:8px;background:var(--g)}
+.triad i:nth-child(3){left:10px;top:8px;background:var(--b)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font:500 13px var(--body);cursor:pointer}
+.pill:hover{border-color:var(--muted)}
+.pill small{font:500 12px var(--body);color:var(--muted);padding-left:8px;border-left:1px solid var(--line)}
+.top a{font-size:13px;color:var(--muted)}
+</style>
+<header class="top">
+  <div class="top-in">
+    <span class="brand"><span class="triad" aria-hidden="true"><i></i><i></i><i></i></span>veil-loader</span>
+    <button class="pill" id="copy-prompt" type="button">Prompt for your coding agent <small>Copy</small></button>
+    <a href="https://www.npmjs.com/package/veil-loader">npm</a>
+  </div>
+</header>
+
+<style>
+.thread{flex:1;width:100%;max-width:720px;margin:0 auto;padding:28px 16px 40px;display:flex;flex-direction:column;gap:26px}
+.msg{scroll-margin:80px 0 calc(var(--composer-h,140px) + 12px);min-width:0}
+.msg.in{animation:rise .28s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.user{align-self:flex-end;max-width:min(84%,460px);background:var(--surface);border:1px solid var(--line);padding:10px 16px;border-radius:22px 22px 6px 22px;overflow-wrap:anywhere}
+.user p{margin:0}
+.bot{display:flex;flex-direction:column;gap:14px;max-width:580px}
+.say{margin:0;font:450 28px/1.2 var(--display);font-variation-settings:"SOFT" 100,"WONK" 1;letter-spacing:-.012em;text-wrap:balance}
+.say em{font-style:normal;color:var(--muted)}
+.note{margin:0;font-size:14px;color:var(--muted);max-width:58ch}
+.note strong{color:var(--ink);font-weight:500}
+veil-loader{width:min(100%,420px,max(240px,46vh))}
+.status{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);min-height:21px}
+.dots{display:inline-flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;animation:hop 1.1s ease-in-out infinite}
+.dots i:nth-child(1){background:var(--r)}
+.dots i:nth-child(2){background:var(--g);animation-delay:.14s}
+.dots i:nth-child(3){background:var(--b);animation-delay:.28s}
+@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-4px);opacity:1}}
+@media (max-width:520px){.say{font-size:23px}.thread{gap:22px}}
+</style>
+<main class="thread" id="thread" aria-live="polite">
+  <div class="msg user"><p>Generate an image of a cow on a mountain</p></div>
+  <div class="msg bot" id="intro">
+    <div class="status" id="intro-status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Generating image</span></div>
+    <veil-loader id="intro-loader" keep-ratio aria-label="Generating image"><img alt="A brown and white cow grazing on an alpine meadow with dark spruce trees and grey mountains behind"></veil-loader>
+  </div>
+</main>
+
+<style>
+/* reply furniture: code, steps, the tuning card */
+.code{position:relative;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 64px 14px 16px;font:400 12.5px/1.65 var(--mono);overflow-x:auto;white-space:pre}
+.code-wrap{position:relative}
+.prompt-text{white-space:pre-wrap;max-height:320px;overflow-y:auto}
+.code-wrap button{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font:500 12px var(--body);color:var(--muted);cursor:pointer}
+.code-wrap button:hover{color:var(--ink);border-color:var(--muted)}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:baseline;font-size:14px}
+.steps li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--r);transform:translateY(-1px)}
+.steps li:nth-child(2)::before{background:var(--g)}
+.steps li:nth-child(3)::before{background:var(--b)}
+.steps b{font-weight:600}
+.steps span{color:var(--muted)}
+.link-btn{align-self:flex-start;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:14px;cursor:pointer}
+.link-btn:hover{border-color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tune{display:grid;grid-template-columns:auto minmax(0,1fr) 6ch;gap:10px 14px;align-items:center;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;max-width:440px}
+.tune label{font-weight:500;font-size:14px}
+.tune output{font:400 12.5px var(--mono);color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.tune input{width:100%;margin:0;accent-color:var(--b)}
+.oops{margin:0;padding:12px 16px;border:1px dashed var(--line);border-radius:14px;max-width:440px;font-size:14px}
+</style>
+
+<style>
+.composer{position:sticky;bottom:0;z-index:2;padding:32px 16px 12px;background:linear-gradient(rgba(14,14,14,0),var(--bg) 34px)}
+.composer-in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:7px}
+.bar:focus-within{border-color:var(--muted)}
+.bar input[type=text]{flex:1;min-width:0;background:transparent;border:0;padding:8px 6px;outline:none}
+.bar input::placeholder{color:var(--muted)}
+.icon{position:relative;display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid transparent;background:transparent;font-size:22px;line-height:1;cursor:pointer}
+.icon:hover{border-color:var(--line)}
+.icon input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.icon:focus-within{outline:2px solid var(--b);outline-offset:2px}
+.ghost{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:500;cursor:pointer}
+.ghost:hover,.ghost[aria-expanded="true"]{border-color:var(--muted)}
+.panel{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:12px 14px}
+.panel[hidden]{display:none}
+.panel veil-loader{width:64px;grid-row:span 2;align-self:start}
+.knobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
+.knob{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:baseline}
+.knob label{font-weight:500;font-size:13px}
+.knob output{font:400 12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.knob input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--b)}
+.panel .row{justify-content:flex-start;flex-wrap:nowrap;min-width:0}
+.tagline{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{padding:7px 12px;font-size:13px;font-weight:500;cursor:pointer;color:var(--muted)}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+label{outline:2px solid var(--b);outline-offset:-2px}
+
+.send{flex:none;padding:9px 16px;border-radius:16px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.send[data-busy="true"]{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--muted)}
+.fine{margin:0;text-align:center;font-size:12px;color:var(--muted)}
+@media (max-width:520px){.panel{grid-template-columns:minmax(0,1fr)}.panel veil-loader{display:none}.knobs{gap:10px}.tagline{display:none}.panel .row{justify-content:space-between}}
+</style>
+<form class="composer" id="composer" novalidate>
+  <div class="composer-in">
+    <div class="panel" id="settings">
+      <veil-loader id="preview" aria-label="Preview of the loader"></veil-loader>
+      <div class="knobs">
+        <div class="knob"><label for="set-speed">Speed</label><output for="set-speed">1×</output><input id="set-speed" data-attr="speed" data-unit="×" type="range" min="0" max="3" step="0.1" value="1"></div>
+        <div class="knob"><label for="set-radius">Corners</label><output for="set-radius">14%</output><input id="set-radius" data-attr="radius" data-unit="%" type="range" min="0" max="50" step="0.5" value="14"></div>
+        <div class="knob"><label for="set-feather">Feather</label><output for="set-feather">3.4%</output><input id="set-feather" data-attr="feather" data-unit="%" type="range" min="0" max="10" step="0.2" value="3.4"></div>
+      </div>
+      <div class="row">
+        <span class="seg" role="radiogroup" aria-label="Picture shape">
+          <input type="radio" name="ratio" id="ratio-1" value="1 / 1" checked><label for="ratio-1">1:1</label>
+          <input type="radio" name="ratio" id="ratio-2" value="4 / 3"><label for="ratio-2">4:3</label>
+          <input type="radio" name="ratio" id="ratio-3" value="16 / 9"><label for="ratio-3">16:9</label>
+        </span>
+        <code class="tagline" id="settings-tag" aria-label="Markup for these settings"></code>
+        <button class="ghost" id="settings-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="bar">
+      <label class="icon" title="Use your own picture"><span aria-hidden="true">+</span><input id="file" type="file" accept="image/*" aria-label="Use your own picture"></label>
+      <input id="prompt" type="text" aria-label="Describe an image" placeholder="Describe an image, or just press Generate" autocomplete="off">
+      <button class="ghost" id="settings-btn" type="button" aria-expanded="true" aria-controls="settings">Settings</button>
+      <button class="send" id="send" type="submit">Generate</button>
+    </div>
+    <p class="fine">Nothing is generated here. The page waits a moment, then shows a real photo.</p>
+  </div>
+</form>
+
+<script id="veil-src">
+(() => {
+  /**
+   * veil-loader — a dark, soft-edged loading placeholder that reveals a picture by brightness.
+   *
+   *   import 'veil-loader';                       // once, in the browser
+   *   <veil-loader><img src="result.png" alt=""></veil-loader>
+   *   await loader.reveal();                      // or loader.setAttribute('phase', 'done')
+   *
+   * Attributes: phase="loading|done", radius, feather, result-radius (px or % of width), speed, keep-ratio.
+   * Property:   phase            Method: reveal(): Promise<void>            Event: "veil-revealed"
+   * Full reference: README.md, llms.txt, custom-elements.json, examples/
+   */
+  const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const FRAG = `
+  precision highp float;
+  uniform vec2 uRes;
+  uniform float uDpr,uT,uLight,uAppear,uRv,uR,uF,uRR,uMode;
+  uniform vec3 uBase;
+  uniform sampler2D uImg,uLuma;
+  const float TAU=6.2831853;
+  const float LOOP=5.;
+
+  float sdBox(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+  // smooth vector field that repeats every LOOP seconds
+  vec2 flow(vec2 q,float ph){float a=TAU*uT/LOOP;
+  return .6*vec2(sin(q.y*5.1+a+ph)+.6*sin(q.x*7.3-q.y*3.1-2.*a+ph*1.7),
+                 cos(q.x*4.7-a+ph*1.3)+.6*sin(q.y*6.7+q.x*2.9+2.*a+ph*.7));}
+  // one pass of light: a single soft band that fades in near one side, crosses, and fades out.
+  // k = (time its centre crosses the middle, travel direction, speed, peak), turn = how the direction eases in,
+  // shape = (entry lag, bow, s-curve), fin/fout = fade windows; lead lets the band arrive early along the tile's edge
+  float sweep(vec2 q,float lead,vec4 k,vec4 turn,vec3 shape,vec2 fin,vec2 fout){
+  float tau=mod(uT-k.x+.5*LOOP,LOOP)-.5*LOOP;
+  float th=k.y+turn.x*(1.-smoothstep(turn.y,turn.z,tau))+turn.w*smoothstep(.1,.8,tau);
+  vec2 n=vec2(cos(th),sin(th));
+  vec2 d=q-.5;
+  float along=dot(d,vec2(-n.y,n.x));
+  float pos=k.z*tau+shape.x*(1.-smoothstep(-1.,-.4,tau));
+  float u=dot(d,n)-pos+shape.y*along*along+shape.z*along*along*along-lead;
+  float env=smoothstep(fin.x,fin.y,tau)*(1.-smoothstep(fout.x,fout.y,tau));
+  return k.w*env*exp(-u*u/.0485);
+  }
+  // three passes every five seconds; the numbers are fitted to a reference recording
+  float light(vec2 q,float lead){
+  return sweep(q,lead,vec4(0.06,-.770,.642,1.113),vec4(.070,-.04,.61,.113),vec3(-.02,-.21,.30),vec2(-1.24,-.775),vec2(.10,.965))
+        +sweep(q,lead,vec4(1.68,.992,.638,1.175),vec4(.372,-1.24,-.52,.003),vec3(.05,-.02,0.),vec2(-1.14,-.74),vec2(.255,.94))
+        +sweep(q,lead,vec4(3.14,-.768,.660,1.175),vec4(-.136,-.85,-.29,.055),vec3(-.03,.21,.19),vec2(-.98,-.50),vec2(.195,1.405));
+  }
+  // the dot grid: a slightly skewed triangular lattice, about 70 dots across the tile
+  const vec2 B1=vec2(78.08,24.92),B2=vec2(26.41,78.02);
+  const vec2 A1=vec2(.014357,-.004859),A2=vec2(-.004583,.014372);
+  const float PITCH=.0146;
+  float latDist(vec2 x){
+  vec2 f=fract(vec2(dot(B1,x),dot(B2,x))+.5)-.5; vec2 s=sign(f);
+  vec2 r0=f.x*A1+f.y*A2,r1=(f.x-s.x)*A1+f.y*A2,r2=f.x*A1+(f.y-s.y)*A2,r3=(f.x-s.x)*A1+(f.y-s.y)*A2;
+  return sqrt(min(min(dot(r0,r0),dot(r1,r1)),min(dot(r2,r2),dot(r3,r3))));
+  }
+  // quick small-scale wander that keeps the three colours from sitting still against each other
+  vec2 wig(vec2 q,float ph){float a=TAU*uT/LOOP;return vec2(sin(q.x*17.+q.y*9.-7.*a+ph),sin(q.y*19.-q.x*8.-6.*a+1.7*ph));}
+  float grain(vec2 p){vec3 k=fract(vec3(p.xyx)*.1031);k+=dot(k,k.yzx+33.33);return fract((k.x+k.y)*k.z);}
+
+  void main(){
+  vec2 S=uRes/uDpr;
+  vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr;
+  vec2 q=p/S; float W=S.x;
+  vec2 c=p-.5*S, hb=.5*S;
+  float e=-sdBox(c,hb,uR);
+  // glassy rim: the pattern bunches up as it nears the edge
+  vec2 nrm=normalize(vec2(sdBox(c+vec2(1.,0.),hb,uR)-sdBox(c-vec2(1.,0.),hb,uR),
+                          sdBox(c+vec2(0.,1.),hb,uR)-sdBox(c-vec2(0.,1.),hb,uR))+1e-5);
+  float rim=1.-smoothstep(0.,.04*W,e); rim*=rim;
+  vec2 warp=flow(q,0.);
+  float aVeil=smoothstep(0.,max(uF,.75),e);
+  vec3 col; float alpha;
+
+  if(uMode<.5){
+    // the light reaches the tile's edge slightly before the interior
+    float lead=.04*(1.-smoothstep(0.,.128*W,e));
+    // the grey ground follows the light as it is; the dots see it split by colour, red higher and blue lower
+    float Lg=min(light(q,lead)*uLight,1.1);
+    vec3 L=vec3(light(q+vec2(0.,.047),lead)*uLight,Lg,light(q-vec2(0.,.047),lead)*uLight);
+    // dots slide down and to the left as the light arrives, and back as it leaves
+    vec2 x=p/W+nrm*rim*.02+vec2(.0215,-.0215)*Lg+warp*.3*PITCH;
+    vec2 oR=mix(vec2(.0040,.0034),vec2(.0062,-.0008),min(Lg,1.))+.0018*wig(q,0.);
+    vec2 oB=mix(vec2(.0044,.0013),vec2(-.0052,.0004),smoothstep(.2,.9,Lg))+.0018*wig(q,2.4);
+    vec2 oG=.0008*wig(q,4.1);
+    vec3 Lc=min(L,1.);
+    vec3 rad=(.22+.035*Lc)*PITCH;
+    float aa=max(.075*PITCH,.7/(W*uDpr));
+    vec3 dist=vec3(latDist(x-oR),latDist(x-oG),latDist(x-oB));
+    vec3 m=1.-smoothstep(rad-aa,rad+aa,dist);
+    col=uBase+.262*Lg+.31*(1.-pow(1.-Lc,vec3(1.6)))*m;
+    alpha=aVeil;
+  }else{
+    // each point surfaces when the front reaches its brightness: bright first, dark last
+    float M=texture2D(uLuma,q).r;
+    float drift=sin(q.x*7.+1.3)*sin(q.y*6.+.7)+.5*sin(q.x*13.-q.y*9.);
+    float tau=uRv-(.14+.30*(1.-M)+.03*drift);
+    float lead=.25*smoothstep(-.19,-.10,tau)+.75*smoothstep(-.10,-.04,tau);
+    float bloom=smoothstep(-.065,0.,tau)*exp(-max(tau-.03,0.)/.06);
+    float settle=smoothstep(-.05,.2,tau);
+    vec3 img=texture2D(uImg,q+warp*.012*(1.-settle)).rgb;
+    float halo=smoothstep(-.05,-.01,tau)*(1.-smoothstep(0.,.05,tau));
+    float dark=1.-dot(img,vec3(.299,.587,.114));
+    vec3 lit=min(img*(1.+.6*bloom),1.);
+    lit+=(1.-lit)*min(.32*halo+.5*dark*dark*bloom,1.);
+    col=mix(uBase,lit,lead);
+    const float N=52.;
+    float rd=mix(.04,.1,smoothstep(-.17,-.02,tau))*(1.-.45*smoothstep(.02,.15,tau));
+    float da=smoothstep(-.18,-.09,tau)*(1.-smoothstep(.06,.26,tau));
+    float d=latDist((p/W+warp*.6*PITCH)/1.26)/PITCH;
+    float aa=max(.06,.7*N/(W*uDpr));
+    float dots=.85*(1.-smoothstep(rd-aa,rd+aa,d))+.25*exp(-d*d/(6.*rd*rd+1e-4));
+    col+=(1.-col)*min(dots,1.)*da;
+    float aImg=clamp(-sdBox(c,hb,uRR)*uDpr+.5,0.,1.);
+    alpha=mix(aVeil,aImg,lead);
+  }
+  col+=(grain(gl_FragCoord.xy)-.5)/255.;
+  gl_FragColor=vec4(col,1.)*alpha*uAppear;
+  }`;
+
+  const FADE = 0.2, HOLD = 0.05, REVEAL = 0.95, APPEAR = 0.35;
+
+  // On a server there is no HTMLElement; importing must still be safe, the element just isn't defined.
+  const Base = typeof HTMLElement === 'undefined' ? class {} : HTMLElement;
+
+  class VeilLoader extends Base {
+    static get observedAttributes() { return ['phase', 'radius', 'feather', 'result-radius', 'speed']; }
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = `<style>
+        :host{display:block;position:relative;aspect-ratio:1;overflow:hidden}
+        canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+        ::slotted(*){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;visibility:hidden}
+        :host([revealed]) ::slotted(*){visibility:visible}
+        :host([revealed]) canvas{display:none}
+      </style><slot></slot><canvas aria-hidden="true"></canvas>`;
+      this._canvas = this.shadowRoot.querySelector('canvas');
+      this._t = 0; this._last = 0; this._raf = 0; this._visible = true;
+      this._state = 'loading'; this._mark = 0; this._born = 0; this._img = null;
+      this._frame = this._frame.bind(this);
+    }
+    connectedCallback() {
+      if (!this.hasAttribute('role')) this.setAttribute('role', 'img');
+      // a framework may have set .phase before this class was defined; hand it to the accessor
+      if (Object.prototype.hasOwnProperty.call(this, 'phase')) { const v = this.phase; delete this.phase; this.phase = v; }
+      this._initGL();
+      this._canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+      this._canvas.addEventListener('webglcontextrestored', () => { this._initGL(); if (this._state === 'revealing') this._finish(); this._draw(); });
+      this._onSync = () => this._sync();
+      this._ro = new ResizeObserver(() => this._resize()); this._ro.observe(this);
+      this._io = new IntersectionObserver((e) => { this._visible = e[0].isIntersecting; this._sync(); }); this._io.observe(this);
+      this._still = matchMedia('(prefers-reduced-motion: reduce)'); this._still.addEventListener('change', this._onSync);
+      document.addEventListener('visibilitychange', this._onSync);
+      this._ready = true; this._born = performance.now();
+      this._resize();
+      if (this.getAttribute('phase') === 'done') this._startReveal();
+      this._sync();
+    }
+    disconnectedCallback() {
+      this._ready = false;
+      cancelAnimationFrame(this._raf); this._raf = 0;
+      this._ro.disconnect(); this._io.disconnect();
+      this._still.removeEventListener('change', this._onSync);
+      document.removeEventListener('visibilitychange', this._onSync);
+    }
+    attributeChangedCallback(name, was, now) {
+      if (!this._ready || was === now) return;
+      if (name === 'phase') { if (now === 'done') this._startReveal(); else this._restart(); }
+      this._applyShape(); this._sync();
+    }
+    /** "loading" or "done"; mirrors the phase attribute. */
+    get phase() { return this.getAttribute('phase') === 'done' ? 'done' : 'loading'; }
+    set phase(v) { this.setAttribute('phase', v === 'done' ? 'done' : 'loading'); }
+    /** Start the reveal. Resolves once the picture is fully shown. */
+    reveal() {
+      return new Promise((resolve) => {
+        if (this._state === 'done') return resolve();
+        this.addEventListener('veil-revealed', () => resolve(), { once: true });
+        this.phase = 'done';
+      });
+    }
+    // a length attribute: "14%" is a share of the width, "99" is pixels
+    _len(name, fallbackShare) {
+      const raw = this.getAttribute(name), w = this.clientWidth, v = parseFloat(raw);
+      if (!Number.isFinite(v)) return fallbackShare * w;
+      return /%\s*$/.test(raw) ? v / 100 * w : v;
+    }
+    _applyShape() {
+      const half = Math.min(this.clientWidth, this.clientHeight) / 2;
+      this._F = Math.max(0, Math.min(this._len('feather', 0.034), half));
+      this._R = Math.max(this._F, Math.min(this._len('radius', 0.14), half));
+      this._RR = Math.max(0, Math.min(this._len('result-radius', 0.056), half));
+      this.style.borderRadius = this._RR.toFixed(2) + 'px';
+    }
+
+    _initGL() {
+      this._gl = null;
+      const gl = this._canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true });
+      if (!gl) { this._ctx = this._canvas.getContext('2d'); return; }
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('veil-loader:', gl.getShaderInfoLog(s)); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('veil-loader:', gl.getProgramInfoLog(prog)); return; }
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(prog, 'a');
+      gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      this._u = {};
+      for (const n of ['uRes', 'uDpr', 'uT', 'uLight', 'uAppear', 'uRv', 'uR', 'uF', 'uRR', 'uMode', 'uBase', 'uImg', 'uLuma']) this._u[n] = gl.getUniformLocation(prog, n);
+      this._tex = [gl.createTexture(), gl.createTexture()];
+      gl.uniform1i(this._u.uImg, 0); gl.uniform1i(this._u.uLuma, 1);
+      this._gl = gl;
+    }
+    _resize() {
+      const cw = this.clientWidth, ch = this.clientHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, 2048 / Math.max(cw, ch, 1));
+      const w = Math.max(1, Math.round(cw * dpr)), h = Math.max(1, Math.round(ch * dpr));
+      const cv = this._canvas;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      this._dpr = cw ? w / cw : dpr;
+      this._applyShape();
+      if (this._state === 'revealing' && !this._upload()) this._finish();
+      this._draw();
+    }
+
+    // picture → one texture at canvas size, plus a small blurred brightness map that orders the reveal
+    _upload() {
+      const gl = this._gl, img = this._img, cv = this._canvas;
+      if (!gl || !img || !img.naturalWidth) return false;
+      try {
+        const w = cv.width, h = cv.height;
+        const full = document.createElement('canvas'); full.width = w; full.height = h;
+        const fc = full.getContext('2d'); fc.imageSmoothingQuality = 'high';
+        const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+        fc.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        const lw = 96, lh = Math.max(8, Math.round(96 * h / w));
+        const small = document.createElement('canvas'); small.width = lw; small.height = lh;
+        const sc = small.getContext('2d', { willReadFrequently: true });
+        sc.drawImage(full, 0, 0, lw, lh);
+        const px = sc.getImageData(0, 0, lw, lh).data; // throws for a cross-origin picture without CORS
+        let a = new Float32Array(lw * lh), b = new Float32Array(lw * lh);
+        for (let i = 0; i < a.length; i++) a[i] = (px[i * 4] * .299 + px[i * 4 + 1] * .587 + px[i * 4 + 2] * .114) / 255;
+        const blur = (src, dst, n, stride, lines, lineStride) => {
+          for (let l = 0; l < lines; l++) for (let i = 0; i < n; i++) {
+            let sum = 0, cnt = 0;
+            for (let k = -4; k <= 4; k++) { const j = i + k; if (j >= 0 && j < n) { sum += src[l * lineStride + j * stride]; cnt++; } }
+            dst[l * lineStride + i * stride] = sum / cnt;
+          }
+        };
+        for (let pass = 0; pass < 3; pass++) { blur(a, b, lw, 1, lh, lw); blur(b, a, lh, lw, lw, 1); }
+        let lo = 1, hi = 0; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; }
+        const span = Math.max(hi - lo, 1e-3), out = new Uint8Array(lw * lh * 4);
+        for (let i = 0; i < a.length; i++) { const v = Math.round((a[i] - lo) / span * 255); out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = v; out[i * 4 + 3] = 255; }
+        const setup = () => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._tex[0]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, full); setup();
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._tex[1]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lw, lh, 0, gl.RGBA, gl.UNSIGNED_BYTE, out); setup();
+        return true;
+      } catch (err) { console.warn('veil-loader: cannot read the picture, showing it without the reveal.', err); return false; }
+    }
+
+    async _startReveal() {
+      if (this._state !== 'loading') return;
+      const img = this._img = this.querySelector('img');
+      this._state = 'waiting';
+      if (img && !(img.complete && img.naturalWidth)) {
+        // no source yet (a framework may set it a moment later): wait for it; otherwise wait for the decode
+        if (!img.getAttribute('src') && !img.getAttribute('srcset')) await new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); });
+        else { try { await img.decode(); } catch (e) { /* shown as-is below */ } }
+      }
+      if (this._state !== 'waiting') return;
+      if (this._still.matches) { this._fitToPicture(); this._finish(); return; }
+      this._state = 'fading'; this._mark = performance.now();
+      this._sync();
+    }
+    _fitToPicture() {
+      const img = this._img;
+      if (!img || !img.naturalWidth || this.hasAttribute('keep-ratio')) return;
+      if (this._ownRatio === undefined) this._ownRatio = this.style.aspectRatio; // whatever the page set inline
+      this.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+    }
+    _beginReveal() {
+      this._fitToPicture();
+      this._state = 'revealing'; this._mark = performance.now();
+      this._resize(); // new shape; also uploads the picture
+    }
+    _finish() {
+      if (this._state === 'done') return;
+      this._state = 'done'; this.setAttribute('revealed', ''); this._sync();
+      this.dispatchEvent(new CustomEvent('veil-revealed', { bubbles: true, composed: true }));
+    }
+    _restart() {
+      this._state = 'loading'; this.removeAttribute('revealed');
+      if (this._ownRatio !== undefined) { this.style.aspectRatio = this._ownRatio; this._ownRatio = undefined; }
+      this._born = performance.now();
+      this._resize();
+    }
+
+    _draw(now = performance.now()) {
+      const cv = this._canvas, gl = this._gl;
+      const since = (now - this._mark) / 1000;
+      let lightAmt = 1, mode = 0, rv = 0;
+      if (this._state === 'fading') { const k = Math.min(since / FADE, 1); lightAmt = 1 - k * k * (3 - 2 * k); }
+      if (this._state === 'revealing') { mode = 1; rv = since; }
+      const appear = this._still.matches ? 1 : Math.min((now - this._born) / 1000 / APPEAR, 1);
+      if (gl) {
+        const u = this._u;
+        gl.viewport(0, 0, cv.width, cv.height);
+        gl.uniform2f(u.uRes, cv.width, cv.height);
+        gl.uniform1f(u.uDpr, this._dpr);
+        gl.uniform1f(u.uT, this._t % 5);
+        gl.uniform1f(u.uLight, lightAmt);
+        gl.uniform1f(u.uAppear, appear * appear * (3 - 2 * appear));
+        gl.uniform1f(u.uRv, rv);
+        gl.uniform1f(u.uR, this._R); gl.uniform1f(u.uF, this._F); gl.uniform1f(u.uRR, this._RR);
+        gl.uniform1f(u.uMode, mode);
+        gl.uniform3f(u.uBase, .09, .09, .09);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else if (this._ctx) { // no WebGL: one soft band on the dark surface
+        const c = this._ctx, w = cv.width, h = cv.height, k = ((this._t % 5) / 5) * 2 - .5;
+        c.clearRect(0, 0, w, h);
+        c.fillStyle = '#181818'; c.beginPath(); c.roundRect(0, 0, w, h, this._R * this._dpr); c.fill();
+        const g = c.createLinearGradient(w * (k - .4), h * (k + .4), w * (k + .4), h * (k - .4));
+        g.addColorStop(0, 'rgba(150,150,155,0)'); g.addColorStop(.5, `rgba(150,150,155,${.55 * lightAmt})`); g.addColorStop(1, 'rgba(150,150,155,0)');
+        c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+    _shouldRun() {
+      if (!this.isConnected || !this._visible || document.hidden || this._still.matches) return false;
+      return this._state !== 'done' && this._state !== 'waiting' || false;
+    }
+    _sync() {
+      const run = this._shouldRun();
+      this.setAttribute('aria-busy', String(this._state !== 'done'));
+      if (run && !this._raf) { this._last = performance.now(); this._raf = requestAnimationFrame(this._frame); }
+      else if (!run) { cancelAnimationFrame(this._raf); this._raf = 0; this._draw(); }
+    }
+    _frame(now) {
+      this._raf = 0;
+      const speed = parseFloat(this.getAttribute('speed'));
+      this._t += Math.min((now - this._last) / 1000, .1) * (Number.isFinite(speed) ? speed : 1);
+      this._last = now;
+      const since = (now - this._mark) / 1000;
+      if (this._state === 'fading' && since >= FADE + HOLD) this._beginReveal();
+      else if (this._state === 'revealing' && (!this._gl || since >= REVEAL)) this._finish();
+      this._draw(now);
+      if (this._shouldRun()) this._raf = requestAnimationFrame(this._frame);
+    }
+  }
+  if (typeof customElements !== 'undefined' && !customElements.get('veil-loader')) customElements.define('veil-loader', VeilLoader);
+
+
+})();
+</script>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const thread = $('thread'), send = $('send'), promptBox = $('prompt');
+  const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+
+  // Three real photos, all released under CC0 on Wikimedia Commons.
+  const photos = [
+    { file: 'cow-1.jpg', title: 'Velika planina 2014 (3)', by: 'Aleš Krivec', href: 'https://commons.wikimedia.org/wiki/File:Velika_planina_2014_(3).jpg', alt: 'A brown and white cow grazing on an alpine meadow with dark spruce trees and grey mountains behind' },
+    { file: 'cow-2.jpg', title: 'Smiling cow in the Brazilian Northeast', by: 'Wilfredo Rodríguez', href: 'https://commons.wikimedia.org/wiki/File:Smiling_cow_in_the_Brazilian_Northeast.jpg', alt: 'A black cow with curved horns leaning toward the camera under a bright sky' },
+    { file: 'cow-3.jpg', title: 'Velika planina 2014 (4)', by: 'Aleš Krivec', href: 'https://commons.wikimedia.org/wiki/File:Velika_planina_2014_(4).jpg', alt: 'Cows resting on a green hillside under large white clouds' }
+  ];
+  // Loading a photo as a blob keeps it readable by the loader's canvas wherever the page is hosted.
+  const urlFor = (p) => p.url || (p.url = fetch(p.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => p.file));
+  const credit = (p) => `Photo: <a href="${p.href}">${p.title}</a> by ${p.by}, CC0, from Wikimedia Commons. Cropped to fit.`;
+  let next = 1;
+
+  // What a coding agent needs to wire this into a chat UI.
+  const AGENT_PROMPT = "Add veil-loader to this project. It is a web component that holds the place of an AI-generated image in a chat UI while the image is being generated, then reveals the picture brightest areas first.\n\n1. Install it: npm install veil-loader\n2. Import it once, in client-side code: import 'veil-loader';\n3. Wherever an assistant message will contain a generated image, render this in place of the image:\n\n   <veil-loader keep-ratio style=\"width: min(100%, 420px); aspect-ratio: 1 / 1\">\n     <img alt=\"\">\n   </veil-loader>\n\n   Set aspect-ratio to the size requested from the image model.\n4. Drive it from the image tool call:\n   - call starts: render the loader with an empty <img>\n   - image URL or bytes arrive: set the <img> src, then call loader.reveal() or set phase=\"done\"\n   - user regenerates: set phase=\"loading\", change the src, reveal again\n   - call fails or is stopped: remove the loader and show an error message (it has no error state)\n5. loader.reveal() returns a promise that resolves when the picture is fully shown. A \"veil-revealed\" event fires at the same moment.\n\nRules:\n- Exactly one <img> inside the tag. Do not hide, fade or animate that image yourself.\n- Browser only. With server rendering (Next.js and similar), import the package from a client component, inside useEffect.\n- A picture from another origin needs crossorigin=\"anonymous\" on the <img> and CORS headers from its host, otherwise it appears without the animated reveal. blob: and data: URLs always work.\n- It is dark by design. Place it on a dark or neutral surface and do not restyle its colours.\n- React with TypeScript: declare 'veil-loader' in JSX.IntrinsicElements. Vue: mark it as a custom element with compilerOptions.isCustomElement. Angular: add CUSTOM_ELEMENTS_SCHEMA.\n\nBefore writing code, read node_modules/veil-loader/llms.txt. Working examples are in node_modules/veil-loader/examples/ (chat.html and chat-message.jsx are the closest to this task).";
+  $('copy-prompt').dataset.copy = AGENT_PROMPT;
+
+  const moods = ['Generating image', 'Herding pixels', 'Asking the cow to hold still'];
+  const quips = [
+    'I only do the waiting, so here is a cow.',
+    'Still a cow. The picture is your model’s job. Mine ends when it lands.',
+    'Different cow, same trick. Sky first, shadows last.'
+  ];
+
+  const show = (node) => { node.classList.add('msg', 'in'); thread.append(node); requestAnimationFrame(() => node.scrollIntoView({ behavior: 'smooth', block: 'end' })); return node; };
+  const user = (text) => { const m = el('div', 'user'); const p = el('p'); p.textContent = text; m.append(p); return show(m); };
+  const bot = () => show(el('div', 'bot'));
+  const say = (m, html) => m.appendChild(el('p', 'say', html));
+  const note = (m, html) => m.appendChild(el('p', 'note', html));
+  const statusLine = (text) => el('div', 'status', `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${text}</span>`);
+  const wait = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal && signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Stopped', 'AbortError')); }); });
+
+  // Settings apply to every loader on the page, including the ones still to come.
+  const DEFAULTS = { speed: '1', radius: '14', feather: '3.4', ratio: '1 / 1' };
+  let panelOpen = true; // open unless the visitor closed it last time
+  const settings = { ...DEFAULTS };
+  try { const saved = JSON.parse(localStorage.getItem('veil-loader-demo') || '{}'); if (saved.open === false) panelOpen = false; delete saved.open; Object.assign(settings, saved); } catch (e) { /* storage is optional */ }
+  const panel = $('settings'), settingsBtn = $('settings-btn');
+  const ratio = () => settings.ratio;
+  const dress = (loader) => { loader.setAttribute('speed', settings.speed); loader.setAttribute('radius', settings.radius + '%'); loader.setAttribute('feather', settings.feather + '%'); return loader; };
+  const syncSettings = (fromUI) => {
+    for (const r of panel.querySelectorAll('input[type=range]')) {
+      if (fromUI) settings[r.dataset.attr] = r.value; else r.value = settings[r.dataset.attr];
+      r.parentElement.querySelector('output').textContent = r.value + r.dataset.unit;
+    }
+    if (fromUI) settings.ratio = panel.querySelector('input[name=ratio]:checked').value;
+    else for (const r of panel.querySelectorAll('input[name=ratio]')) r.checked = r.value === settings.ratio;
+    document.querySelectorAll('veil-loader').forEach(dress);
+    $('settings-tag').textContent = `<veil-loader speed="${settings.speed}" radius="${settings.radius}%" feather="${settings.feather}%" style="aspect-ratio: ${settings.ratio}">`;
+    save();
+  };
+  const save = () => { try { localStorage.setItem('veil-loader-demo', JSON.stringify({ ...settings, open: panelOpen })); } catch (e) { /* fine without it */ } };
+  const openSettings = (open, focus) => {
+    panelOpen = open; panel.hidden = !open; settingsBtn.setAttribute('aria-expanded', String(open)); save();
+    if (open && focus) panel.querySelector('input').focus();
+    const last = thread.lastElementChild; if (last && focus !== undefined) requestAnimationFrame(() => last.scrollIntoView({ behavior: 'smooth', block: 'end' }));
+  };
+  settingsBtn.addEventListener('click', () => openSettings(panel.hidden, true));
+  panel.addEventListener('input', () => syncSettings(true));
+  $('settings-reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); syncSettings(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { openSettings(false, false); settingsBtn.focus(); } });
+  openSettings(panelOpen);
+  syncSettings(false);
+  // new messages scroll clear of the composer, however tall it currently is
+  new ResizeObserver(() => document.documentElement.style.setProperty('--composer-h', $('composer').offsetHeight + 'px')).observe($('composer'));
+
+  let running = null; // AbortController while a picture is on its way
+  const setBusy = (ctl) => {
+    running = ctl; send.textContent = ctl ? 'Stop' : 'Generate'; send.dataset.busy = String(!!ctl);
+  };
+
+  // One "generation": status line + loader, a pretend wait, then the reveal. Stop removes the loader.
+  async function generate({ message, status, loader, source, ms = 2600, after, follow = true }) {
+    const ctl = new AbortController(); setBusy(ctl);
+    const label = status.lastElementChild; let i = 0;
+    const ticker = setInterval(() => { i = Math.min(i + 1, moods.length - 1); label.textContent = moods[i]; }, 1000);
+    try {
+      const [src] = await Promise.all([source, wait(ms, ctl.signal)]);
+      loader.querySelector('img').src = src;
+      await loader.reveal();
+      status.remove();
+      after && after(message);
+    } catch (err) {
+      loader.remove();
+      status.textContent = err.name === 'AbortError' ? 'Stopped. I am out of the way.' : 'That picture could not be shown.';
+    } finally {
+      clearInterval(ticker); setBusy(null);
+      if (follow) message.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }
+  const newLoader = (alt, ratio) => {
+    const loader = dress(document.createElement('veil-loader')); loader.setAttribute('aria-label', 'Generating image');
+    if (ratio) { loader.style.aspectRatio = ratio; loader.setAttribute('keep-ratio', ''); }
+    const img = el('img'); img.alt = alt; loader.append(img); return loader;
+  };
+
+  const replies = {
+    generate(text) {
+      const photo = photos[next % photos.length], quip = quips[next % quips.length]; next++;
+      const m = bot(), status = m.appendChild(statusLine(moods[0]));
+      const loader = m.appendChild(newLoader(photo.alt, ratio()));
+      const cow = /\bcows?\b/i.test(text);
+      generate({ message: m, status, loader, source: urlFor(photo), after: (msg) => {
+        say(msg, cow ? 'A cow, as requested. Lucky guess: cows are all I have.' : quip);
+        note(msg, credit(photo));
+      } });
+    },
+    own(file) {
+      user('Use my picture: ' + file.name);
+      const m = bot(), status = m.appendChild(statusLine(moods[0]));
+      const loader = m.appendChild(newLoader('Your picture'));
+      generate({ message: m, status, loader, source: Promise.resolve(URL.createObjectURL(file)), after: (msg) => {
+        say(msg, 'That one is yours. It never left this tab.');
+        note(msg, 'Notice the order: bright areas came through first and the darkest held out longest. I work that out from the picture itself.');
+      } });
+    },
+    code() {
+      const m = bot();
+      say(m, 'Three lines and I am in your chat.');
+      const block = (text) => { const w = el('div', 'code-wrap'); const pre = el('pre', 'code'); pre.textContent = text; const b = el('button', null, 'Copy'); b.type = 'button'; b.dataset.copy = text; w.append(pre, b); return w; };
+      m.append(block('npm install veil-loader'));
+      m.append(block(`import 'veil-loader';\n\n<veil-loader id="loader">\n  <img alt="">\n</veil-loader>\n\nimg.src = await generate(prompt);\nawait loader.reveal();`));
+      m.append(el('ul', 'steps', `<li><div><b>The image tool call starts.</b> <span>Put me in the assistant’s message, sized like the picture you asked for.</span></div></li>
+        <li><div><b>The picture arrives.</b> <span>Set the image’s <code>src</code>, then call <code>reveal()</code>.</span></div></li>
+        <li><div><b>It fails or is stopped.</b> <span>Take me out and say what happened.</span></div></li>`));
+      const row = el('div', 'row');
+      const whole = el('button', 'link-btn', 'Copy me as one script, no install'); whole.type = 'button'; whole.id = 'copy-whole-' + Date.now();
+      whole.dataset.copy = '<veil-loader>\n  <img src="result.png" alt="">\n</veil-loader>\n\n<script>' + $('veil-src').textContent + '<\/script>\n';
+      const ask = el('button', 'link-btn', 'Copy the prompt for your coding agent'); ask.type = 'button'; ask.dataset.copy = AGENT_PROMPT;
+      row.append(ask, whole, el('a', 'note', 'Package page on npm')); row.lastChild.href = 'https://www.npmjs.com/package/veil-loader';
+      m.append(row);
+      note(m, 'I am a plain web component, so this works in React, Vue, Svelte, Angular or no framework at all. The package ships notes for coding agents too.');
+    },
+    tune() {
+      const m = bot();
+      say(m, 'Round me, soften me, hurry me up.');
+      note(m, 'Use Settings below. Speed, corners and feather change me while I wait, on every loader on this page. The shape applies to the next picture.');
+      openSettings(true, false);
+    },
+    fail() {
+      const m = bot(), status = m.appendChild(statusLine('Generating image'));
+      const loader = m.appendChild(newLoader('', ratio()));
+      const ctl = new AbortController(); setBusy(ctl);
+      wait(2500, ctl.signal).catch(() => {}).then(() => {
+        loader.remove(); status.remove(); setBusy(null);
+        m.append(el('p', 'oops', 'The image could not be generated. Try a different prompt.'));
+        say(m, 'Then I get out of the way.');
+        note(m, 'I have no error state on purpose. If the picture never comes, remove me and show your own message, like the one above. <strong>Stop</strong> does the same thing while I am running.');
+        m.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
+    },
+    prompt() {
+      const m = bot();
+      say(m, 'Paste this to your coding agent.');
+      const w = el('div', 'code-wrap'), pre = el('pre', 'code prompt-text'); pre.textContent = AGENT_PROMPT;
+      const b = el('button', null, 'Copy'); b.type = 'button'; b.dataset.copy = AGENT_PROMPT; w.append(pre, b); m.append(w);
+    },
+    credit() {
+      const m = bot();
+      say(m, 'The veil Gemini shows while it makes an image.');
+      note(m, 'I am an independent take on that effect, not affiliated with or endorsed by Google.');
+      note(m, 'The cows are real: three CC0 photos from Wikimedia Commons by ' + [...new Set(photos.map((p) => p.by))].join(' and ') + '.');
+    }
+  };
+
+  // Prompts used when Generate is pressed with nothing typed.
+  const spare = ['Surprise me', 'Another cow, please', 'One more'];
+  let spareAt = 0;
+
+  // Typed text is routed by keyword; anything else is treated as an image prompt.
+  const route = (text) => /\b(code|install|npm|add you|use you|import|setup|set up)\b/i.test(text) ? 'code'
+    : /\b(change|tune|custom|radius|corner|feather|speed|settings?)\b/i.test(text) ? 'tune'
+    : /\b(fails?|error|broken|goes wrong)\b/i.test(text) ? 'fail'
+    : /\b(who|inspired|credit|gemini|google|made you)\b/i.test(text) ? 'credit'
+    : /\b(agent prompt|prompt for|coding agent)\b/i.test(text) ? 'prompt' : 'generate';
+
+  $('composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (running) { running.abort(); return; }
+    const typed = promptBox.value.trim();
+    promptBox.value = '';
+    if (!typed) { const text = spare[spareAt++ % spare.length]; user(text); replies.generate(text); return; } // no prompt: just generate
+    user(typed); replies[route(typed)](typed);
+  });
+  $('file').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return; if (running) running.abort();
+    setTimeout(() => replies.own(f), 0);
+  });
+
+  // Any element with data-copy copies that text.
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy]'); if (!b) return;
+    const label = b.querySelector('small') || b, was = label.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); label.textContent = 'Copied'; }
+    catch (err) {
+      label.textContent = 'Select the text to copy';
+      if (b.dataset.copy === AGENT_PROMPT && !document.querySelector('.prompt-text')) replies.prompt();
+    }
+    setTimeout(() => { label.textContent = was; }, 1600);
+  });
+
+  // The opening exchange is already on the page; play it once without touching the scroll position.
+  generate({ message: $('intro'), status: $('intro-status'), loader: $('intro-loader'), source: urlFor(photos[0]), after: (msg) => {
+    say(msg, 'That wait was me.');
+    say(msg, '<em>I am veil-loader. When a chat assistant is asked for a picture, I keep its seat warm until it arrives.</em>');
+    note(msg, 'Describe a picture below, or ask how to add me or what happens when a picture fails. <strong>Settings</strong> has my speed and shape.');
+    note(msg, credit(photos[0]));
+  } });
+})();
+</script>
+</body>
+</html>

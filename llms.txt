@@ -1,0 +1,93 @@
+# veil-loader
+
+> A web component (`<veil-loader>`) for chat interfaces where an assistant or agent generates images. It holds the picture's place in the conversation with an animated dark veil while the image is being generated, then reveals the picture brightest areas first. No dependencies. Browser only.
+
+Inspired by the veil Gemini shows while it generates an image. This is an independent implementation, not affiliated with or endorsed by Google.
+
+## When to use it
+
+Use it when building or editing a chat UI and an assistant message will contain a generated image that is not ready yet:
+
+- an image-generation tool call is in progress
+- the user asked to regenerate or edit a picture already in the conversation
+- several variations are being generated (one loader per picture)
+
+Do not use it for ordinary `<img>` loading, page skeletons, spinners, or text replies.
+
+## Lifecycle in a chat UI
+
+| Event | Action |
+|---|---|
+| image tool call starts | render `<veil-loader>` with an empty `<img>` inside the assistant message; set `aspect-ratio` to the requested size |
+| image URL or bytes arrive | set the `<img>` `src`, then `await loader.reveal()` (or `phase="done"`) |
+| user regenerates | `loader.phase = 'loading'`, then repeat the row above |
+| generation fails or is stopped | remove the loader and render an error message; there is no error state |
+
+## Minimal correct usage
+
+```js
+import 'veil-loader'; // registers <veil-loader>; import once, in the browser
+```
+
+```html
+<veil-loader id="loader" style="width: 400px">
+  <img src="result.png" alt="">
+</veil-loader>
+```
+
+```js
+const loader = document.getElementById('loader');
+await loader.reveal(); // or: loader.setAttribute('phase', 'done')
+```
+
+## Rules
+
+1. Put exactly one `<img>` inside the tag. The loader hides it until the reveal has finished. Do not hide or fade the image yourself.
+2. The loader is `display: block` and square by default. Give it a width. Set `aspect-ratio` or a height in CSS for another shape.
+3. Start the reveal by setting the attribute `phase="done"`, the property `loader.phase = 'done'`, or calling `loader.reveal()`. All three are equivalent. There is nothing else to call.
+4. You may trigger the reveal before the image has loaded; the loader waits for it to decode.
+5. To show the loader again (for a new picture), set `phase="loading"`, change the image `src`, then reveal again.
+6. On reveal the loader takes the picture's aspect ratio. To avoid layout shift, give the loader that ratio up front, or add the `keep-ratio` attribute to crop the picture to the loader's shape instead.
+7. A picture from another origin needs `crossorigin="anonymous"` on the `<img>` and CORS headers from its host. Without them the picture still appears, but without the animated reveal. `blob:` and `data:` URLs always work.
+8. Server rendering: importing the module on a server is safe and does nothing. Make sure it also runs in the browser (client component, `useEffect` dynamic import, or a `<script type="module">`).
+9. The component is dark by design. Do not try to theme it light; place it on a dark or neutral surface.
+
+## API
+
+Attributes (all optional):
+
+| Attribute | Type | Default | Meaning |
+|---|---|---|---|
+| `phase` | `loading` \| `done` | `loading` | `done` reveals the picture |
+| `radius` | length | `14%` | corner radius of the loading shape |
+| `feather` | length | `3.4%` | width of the soft edge |
+| `result-radius` | length | `5.6%` | corner radius of the revealed picture |
+| `speed` | number | `1` | loop speed multiplier |
+| `keep-ratio` | boolean | off | keep the loader's shape on reveal, crop the picture |
+
+A length is pixels (`"99"`) or a share of the loader's width (`"14%"`).
+
+Property: `phase` (`'loading' | 'done'`), mirrors the attribute.
+
+Method: `reveal(): Promise<void>` starts the reveal and resolves when the picture is fully shown.
+
+Event: `veil-revealed` fires on the element when the picture is fully shown. It bubbles.
+
+Timing: the reveal takes about 1.2 seconds after the image has decoded.
+
+## Framework notes
+
+- React: `<veil-loader phase={ready ? 'done' : 'loading'}><img src={src} alt="" /></veil-loader>`. With TypeScript, declare the tag in `JSX.IntrinsicElements` (see `examples/react-types.d.ts`).
+- Next.js: use it inside a `'use client'` component and import the package in `useEffect` (see `examples/next-client.tsx`).
+- Vue: set `compilerOptions.isCustomElement = (tag) => tag === 'veil-loader'`.
+- Angular: add `CUSTOM_ELEMENTS_SCHEMA` to the component's `schemas`.
+- Svelte, Solid, Lit, plain HTML: no setup.
+
+## Files
+
+- `README.md`: full documentation
+- `custom-elements.json`: Custom Elements Manifest
+- `types/index.d.ts`: TypeScript declarations
+- `examples/chat.html`: complete chat page (prompt, assistant message, loader, reveal, stop)
+- `examples/chat-message.jsx`: React message part driven by an image tool call's status
+- `examples/`: also plain HTML, React, Next.js, Vue, Angular
